@@ -1,6 +1,9 @@
 import "server-only";
 import { cache } from "react";
 import type {
+  CompanyArchive,
+  CompanyArchiveGame,
+  CompanyRole,
   EditionsResult,
   GameConnections,
   GameDetails,
@@ -23,6 +26,18 @@ interface IGDBCompanyCredit {
   developer?: boolean;
   publisher?: boolean;
   company?: IGDBNamed;
+}
+interface IGDBCompanyRecord {
+  id: number;
+  name: string;
+  logo?: { image_id?: string };
+  developed?: number[];
+  published?: number[];
+}
+interface IGDBCompanyInvolvement {
+  developer?: boolean;
+  publisher?: boolean;
+  game?: IGDBRelatedGame;
 }
 interface IGDBWebsite {
   url: string;
@@ -169,6 +184,8 @@ const editionCache = new Map<string, CachedValue<IGDBEdition[]>>();
 const screenshotCache = new Map<string, CachedValue<IGDBScreenshot[]>>();
 const timeCache = new Map<string, CachedValue<GameTimeToBeat[]>>();
 const seriesCache = new Map<string, CachedValue<IGDBSeriesRecord[]>>();
+const companyCache = new Map<string, CachedValue<IGDBCompanyRecord[]>>();
+const companyCreditCache = new Map<string, CachedValue<IGDBCompanyInvolvement[]>>();
 const pendingGames = new Map<string, Promise<IGDBGame[]>>();
 const pendingReferences = new Map<string, Promise<IGDBGameReference[]>>();
 const pendingSuggestions = new Map<string, Promise<IGDBSuggestion[]>>();
@@ -176,6 +193,8 @@ const pendingEditions = new Map<string, Promise<IGDBEdition[]>>();
 const pendingScreenshots = new Map<string, Promise<IGDBScreenshot[]>>();
 const pendingTimes = new Map<string, Promise<GameTimeToBeat[]>>();
 const pendingSeries = new Map<string, Promise<IGDBSeriesRecord[]>>();
+const pendingCompanies = new Map<string, Promise<IGDBCompanyRecord[]>>();
+const pendingCompanyCredits = new Map<string, Promise<IGDBCompanyInvolvement[]>>();
 
 let accessToken: string | undefined;
 let tokenExpiresAt = 0;
@@ -264,8 +283,10 @@ async function requestIgdb<T>(
   return data;
 }
 
-function imageUrl(imageId: string | undefined, size: string): string | null {
-  return imageId ? `https://images.igdb.com/igdb/image/upload/t_${size}/${imageId}.jpg` : null;
+function imageUrl(imageId: string | undefined, size: string, extension = "jpg"): string | null {
+  return imageId
+    ? `https://images.igdb.com/igdb/image/upload/t_${size}/${imageId}.${extension}`
+    : null;
 }
 
 function normalizeRelatedGame(game: IGDBRelatedGame | undefined): RelatedGame | null {
@@ -446,7 +467,8 @@ const GAME_FIELDS = `id,name,slug,first_release_date,release_dates.id,release_da
   summary,storyline,cover.image_id,artworks.image_id,
   genres.name,themes.name,game_modes.name,player_perspectives.name,
   language_supports.language.name,language_supports.language_support_type.name,
-  platforms.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.name,
+  platforms.name,involved_companies.developer,involved_companies.publisher,
+  involved_companies.company.id,involved_companies.company.name,
   age_ratings.organization.name,age_ratings.rating_category.rating,rating,rating_count,aggregated_rating,
   aggregated_rating_count,total_rating,total_rating_count,
   websites.url,websites.type.type,external_games.url,external_games.name,external_games.year,
@@ -579,6 +601,60 @@ export const getSeriesArchive = cache(
       name: record.name,
       kind,
       games: normalizedGames,
+      totalGames,
+      page,
+      pageSize,
+    };
+  },
+);
+
+export const getCompanyArchive = cache(
+  async (rawId: string, requestedPage = 1): Promise<CompanyArchive | null> => {
+    const id = Number(rawId);
+    if (!Number.isSafeInteger(id) || id <= 0) return null;
+
+    const companies = await queryIgdb(
+      "companies",
+      `fields id,name,logo.image_id,developed,published; where id = ${id}; limit 1;`,
+      companyCache,
+      pendingCompanies,
+    );
+    const company = companies[0];
+    if (!company?.name) return null;
+
+    const developerIds = new Set(company.developed || []);
+    const publisherIds = new Set(company.published || []);
+    const totalGames = new Set([...developerIds, ...publisherIds]).size;
+    const pageSize = 48;
+    const totalPages = Math.max(1, Math.ceil(totalGames / pageSize));
+    const page = Math.min(Math.max(1, Math.floor(requestedPage)), totalPages);
+    const credits = await queryIgdb(
+      "involved_companies",
+      `fields developer,publisher,game.id,game.name,game.slug,game.first_release_date,game.cover.image_id; where company = ${id} & (developer = true | publisher = true); sort game.first_release_date asc; limit ${pageSize}; offset ${(page - 1) * pageSize};`,
+      companyCreditCache,
+      pendingCompanyCredits,
+    );
+
+    const gamesById = new Map<number, CompanyArchiveGame>();
+    credits.forEach((credit) => {
+      const game = normalizeRelatedGame(credit.game);
+      if (!game) return;
+      const roles: CompanyRole[] = [];
+      if (credit.developer) roles.push("developer");
+      if (credit.publisher) roles.push("publisher");
+      const existing = gamesById.get(game.id);
+      if (existing) {
+        existing.roles = Array.from(new Set([...existing.roles, ...roles]));
+      } else {
+        gamesById.set(game.id, { ...game, roles });
+      }
+    });
+
+    return {
+      id: company.id,
+      name: company.name,
+      logo_image: imageUrl(company.logo?.image_id, "logo_med", "png"),
+      games: Array.from(gamesById.values()),
       totalGames,
       page,
       pageSize,

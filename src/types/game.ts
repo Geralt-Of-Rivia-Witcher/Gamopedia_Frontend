@@ -36,6 +36,22 @@ export interface GameSeriesArchive {
   pageSize: number;
 }
 
+export type CompanyRole = "developer" | "publisher";
+
+export interface CompanyArchiveGame extends RelatedGame {
+  roles: CompanyRole[];
+}
+
+export interface CompanyArchive {
+  id: number;
+  name: string;
+  logo_image: string | null;
+  games: CompanyArchiveGame[];
+  totalGames: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface GameLanguageSupport {
   name: string;
   supportTypes: string[];

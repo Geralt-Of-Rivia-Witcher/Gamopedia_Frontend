@@ -88,6 +88,18 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+function CompanyCredits({ companies }: { companies: NamedEntity[] }) {
+  return (
+    <ul className="company-credit-list">
+      {companies.map((company) => (
+        <li key={company.id}>
+          <Link href={`/company/${company.id}`}>{company.name}</Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function LanguageSupportList({ languages }: { languages: GameLanguageSupport[] }) {
   const hasSupportDetails = languages.some((language) => language.supportTypes.length > 0);
 
@@ -169,8 +181,14 @@ function Game({ game, editions = [] }: { game: GameDetails; editions?: GameEditi
   });
   const details: Array<[string, ReactNode]> = [
     ["Release date", game.tba ? "To be announced" : formatDate(game.released)],
-    ["Developer", listNames(game.developers)],
-    ["Publisher", listNames(game.publishers)],
+    [
+      "Developer",
+      game.developers.length ? <CompanyCredits companies={game.developers} /> : "Not listed",
+    ],
+    [
+      "Publisher",
+      game.publishers.length ? <CompanyCredits companies={game.publishers} /> : "Not listed",
+    ],
     ["Genres", listNames(game.genres)],
     ["Platforms", listNames(game.platforms)],
     ["Age rating", game.esrb_rating?.name],
@@ -507,9 +525,8 @@ function Game({ game, editions = [] }: { game: GameDetails; editions?: GameEditi
             <div className="connections-layout">
               <div className="connections-intro">
                 <h2 id="connections-title">
-                  Connected
-                  <br />
-                  games.
+                  <span>Connected</span>
+                  <span>games.</span>
                 </h2>
                 <p>Series, continuations, and alternate versions linked to this title.</p>
               </div>
