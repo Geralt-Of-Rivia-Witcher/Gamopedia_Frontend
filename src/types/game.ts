@@ -57,12 +57,21 @@ export interface GameTimeToBeat {
   count?: number;
 }
 
+export interface GameRelease {
+  id: number;
+  date: string | null;
+  human: string | null;
+  platform: string | null;
+  region: string | null;
+}
+
 export interface GameDetails {
   id: number;
   name: string;
   slug: string;
   tba?: boolean;
   released: string | null;
+  release_timeline: GameRelease[];
   description_raw: string;
   background_image: string | null;
   genres: NamedEntity[];

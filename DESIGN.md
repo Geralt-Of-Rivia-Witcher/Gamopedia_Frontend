@@ -33,6 +33,12 @@ Use an editorial archive language: warm catalogue paper, dark evergreen ink, and
 - Use thin rules, square corners, restrained movement, and visible keyboard focus. Hover may refine an image or link but does not reveal required information.
 - Keep IGDB attribution visible. Never invent discovery rows or scores when the API response does not provide them.
 
+## Feature design standard
+
+UI and UX are part of feature correctness. New work should feel native to the game archive: reuse its typography, spacing, color tokens, rules, and interaction patterns. Give each feature a clear purpose and hierarchy; avoid visual clutter and controls that compete with search or game information. Design responsive behavior, loading/empty/error states, keyboard access, visible focus, and light/dark themes as part of the feature—not as later polish. Required information must remain visible without relying on hover. Preserve the visual rhythm of existing pages when adding sections.
+
+Use `src/styles.css` tokens and existing components before introducing new visual primitives. If a feature requires a new pattern, make it reusable and document why it belongs in the archive system. Review changes at desktop and narrow widths before calling the UI complete.
+
 ### Runtime mapping
 
 This file is the visual source of truth. Values are declared as CSS custom properties in `src/styles.css`; shared page, search, and detail components consume those variables. The screenshot viewer uses the native dialog element so it does not need a separate component library.

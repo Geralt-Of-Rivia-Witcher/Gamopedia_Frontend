@@ -321,6 +321,64 @@ function Game({ game, editions = [] }: { game: GameDetails; editions?: GameEditi
           </div>
         </section>
 
+        {game.release_timeline.length > 0 && (
+          <section className="release-timeline-section" aria-labelledby="release-timeline-title">
+            <div className="section-heading">
+              <span className="eyebrow">THE RELEASE RECORD</span>
+              <span className="section-rule" />
+            </div>
+            <div className="release-timeline-layout">
+              <div className="release-timeline-intro">
+                <h2 id="release-timeline-title">
+                  A release
+                  <br />
+                  through time.
+                </h2>
+                <p>Launch dates across platforms and regions, as listed in IGDB.</p>
+              </div>
+              <div className="release-timeline-list">
+                <ol className="release-timeline">
+                  {game.release_timeline.slice(0, 8).map((release) => (
+                    <li key={release.id}>
+                      <time dateTime={release.date || undefined}>
+                        {release.human ||
+                          (release.date ? formatDate(release.date) : "Date not listed")}
+                      </time>
+                      <span className="release-timeline-platform">
+                        {release.platform || "Platform not listed"}
+                      </span>
+                      <span className="release-timeline-region">
+                        {release.region || "Region not listed"}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                {game.release_timeline.length > 8 && (
+                  <details className="release-timeline-disclosure">
+                    <summary>View all {game.release_timeline.length} releases</summary>
+                    <ol className="release-timeline release-timeline-extra">
+                      {game.release_timeline.slice(8).map((release) => (
+                        <li key={release.id}>
+                          <time dateTime={release.date || undefined}>
+                            {release.human ||
+                              (release.date ? formatDate(release.date) : "Date not listed")}
+                          </time>
+                          <span className="release-timeline-platform">
+                            {release.platform || "Platform not listed"}
+                          </span>
+                          <span className="release-timeline-region">
+                            {release.region || "Region not listed"}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
         <section className="availability-section">
           <div className="section-heading">
             <span className="eyebrow">WHERE TO FIND IT</span>

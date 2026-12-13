@@ -4,6 +4,7 @@ import type {
   EditionsResult,
   GameDetails,
   GameLanguageSupport,
+  GameRelease,
   GameResult,
   GameSuggestion,
   GameTimeToBeat,
@@ -44,6 +45,13 @@ interface IGDBLanguageSupport {
   language?: IGDBNamed;
   language_support_type?: IGDBNamed;
 }
+interface IGDBReleaseDate {
+  id: number;
+  date?: number;
+  human?: string;
+  platform?: IGDBNamed;
+  release_region?: { region?: string };
+}
 interface IGDBAgeRating {
   id?: number;
   organization?: { name: string };
@@ -54,6 +62,7 @@ interface IGDBGame {
   name: string;
   slug: string;
   first_release_date?: number;
+  release_dates?: IGDBReleaseDate[];
   summary?: string;
   storyline?: string;
   cover?: { image_id?: string };
@@ -264,6 +273,20 @@ function normalizeGame(game: IGDBGame): GameDetails {
     .map((video) => ({ name: video.name || "Video", video_id: video.video_id }));
   const artwork = game.artworks?.[0]?.image_id;
   const cover = game.cover?.image_id;
+  const releaseTimeline: GameRelease[] = (game.release_dates || [])
+    .filter((release) => release.date || release.human)
+    .map((release) => ({
+      id: release.id,
+      date: release.date ? new Date(release.date * 1000).toISOString().slice(0, 10) : null,
+      human: release.human || null,
+      platform: release.platform?.name || null,
+      region: release.release_region?.region?.replaceAll("_", " ") || null,
+    }))
+    .sort((a, b) => {
+      if (!a.date) return 1;
+      if (!b.date) return -1;
+      return a.date.localeCompare(b.date);
+    });
   return {
     id: game.id,
     name: game.name,
@@ -271,6 +294,7 @@ function normalizeGame(game: IGDBGame): GameDetails {
     released: game.first_release_date
       ? new Date(game.first_release_date * 1000).toISOString().slice(0, 10)
       : null,
+    release_timeline: releaseTimeline,
     description_raw: game.summary || game.storyline || "",
     background_image: imageUrl(artwork || cover, artwork ? "1080p" : "cover_big"),
     genres: game.genres || [],
@@ -327,7 +351,8 @@ function normalizeGame(game: IGDBGame): GameDetails {
   };
 }
 
-const GAME_FIELDS = `id,name,slug,first_release_date,summary,storyline,cover.image_id,artworks.image_id,
+const GAME_FIELDS = `id,name,slug,first_release_date,release_dates.id,release_dates.date,release_dates.human,
+  release_dates.platform.name,release_dates.release_region.region,summary,storyline,cover.image_id,artworks.image_id,
   genres.name,themes.name,game_modes.name,player_perspectives.name,
   language_supports.language.name,language_supports.language_support_type.name,
   platforms.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.name,
