@@ -2,12 +2,16 @@ import "server-only";
 import { cache } from "react";
 import type {
   EditionsResult,
+  GameConnections,
   GameDetails,
   GameLanguageSupport,
   GameRelease,
   GameResult,
+  GameSeriesArchive,
+  GameSeriesKind,
   GameSuggestion,
   GameTimeToBeat,
+  RelatedGame,
   ScreenshotResult,
 } from "@/types/game";
 
@@ -41,6 +45,12 @@ interface IGDBSimilarGame extends IGDBNamed {
   slug: string;
   cover?: { image_id?: string };
 }
+interface IGDBRelatedGame extends IGDBNamed {
+  slug?: string;
+  first_release_date?: number;
+  cover?: { image_id?: string };
+}
+type IGDBGameSeries = IGDBNamed;
 interface IGDBLanguageSupport {
   language?: IGDBNamed;
   language_support_type?: IGDBNamed;
@@ -63,6 +73,15 @@ interface IGDBGame {
   slug: string;
   first_release_date?: number;
   release_dates?: IGDBReleaseDate[];
+  franchise?: IGDBGameSeries;
+  franchises?: IGDBGameSeries[];
+  parent_game?: IGDBRelatedGame;
+  dlcs?: IGDBRelatedGame[];
+  expansions?: IGDBRelatedGame[];
+  remakes?: IGDBRelatedGame[];
+  remasters?: IGDBRelatedGame[];
+  ports?: IGDBRelatedGame[];
+  standalone_expansions?: IGDBRelatedGame[];
   summary?: string;
   storyline?: string;
   cover?: { image_id?: string };
@@ -85,7 +104,7 @@ interface IGDBGame {
   external_games?: IGDBExternalGame[];
   videos?: IGDBVideo[];
   similar_games?: IGDBSimilarGame[];
-  collections?: IGDBNamed[];
+  collections?: IGDBGameSeries[];
   updated_at?: number;
 }
 interface IGDBGameReference {
@@ -102,6 +121,11 @@ interface IGDBEdition {
   name: string;
   slug: string;
   first_release_date?: number;
+}
+interface IGDBSeriesRecord {
+  id: number;
+  name: string;
+  games?: number[];
 }
 interface IGDBScreenshot {
   id: number;
@@ -144,12 +168,14 @@ const suggestionCache = new Map<string, CachedValue<IGDBSuggestion[]>>();
 const editionCache = new Map<string, CachedValue<IGDBEdition[]>>();
 const screenshotCache = new Map<string, CachedValue<IGDBScreenshot[]>>();
 const timeCache = new Map<string, CachedValue<GameTimeToBeat[]>>();
+const seriesCache = new Map<string, CachedValue<IGDBSeriesRecord[]>>();
 const pendingGames = new Map<string, Promise<IGDBGame[]>>();
 const pendingReferences = new Map<string, Promise<IGDBGameReference[]>>();
 const pendingSuggestions = new Map<string, Promise<IGDBSuggestion[]>>();
 const pendingEditions = new Map<string, Promise<IGDBEdition[]>>();
 const pendingScreenshots = new Map<string, Promise<IGDBScreenshot[]>>();
 const pendingTimes = new Map<string, Promise<GameTimeToBeat[]>>();
+const pendingSeries = new Map<string, Promise<IGDBSeriesRecord[]>>();
 
 let accessToken: string | undefined;
 let tokenExpiresAt = 0;
@@ -242,6 +268,50 @@ function imageUrl(imageId: string | undefined, size: string): string | null {
   return imageId ? `https://images.igdb.com/igdb/image/upload/t_${size}/${imageId}.jpg` : null;
 }
 
+function normalizeRelatedGame(game: IGDBRelatedGame | undefined): RelatedGame | null {
+  if (!game?.slug || !game.name) return null;
+  return {
+    id: game.id,
+    name: game.name,
+    slug: game.slug,
+    cover_image: imageUrl(game.cover?.image_id, "cover_big"),
+    released: game.first_release_date
+      ? new Date(game.first_release_date * 1000).toISOString().slice(0, 10)
+      : null,
+  };
+}
+
+function normalizeRelatedGames(games: IGDBRelatedGame[] | undefined, currentGameId: number) {
+  const uniqueGames = new Map<number, RelatedGame>();
+  (games || []).forEach((game) => {
+    if (game.id === currentGameId) return;
+    const relatedGame = normalizeRelatedGame(game);
+    if (relatedGame) uniqueGames.set(relatedGame.id, relatedGame);
+  });
+  return Array.from(uniqueGames.values());
+}
+
+function normalizeSeries(game: IGDBGame): GameConnections["series"] {
+  const seriesByKey = new Map<string, GameConnections["series"][number]>();
+  [game.franchise, ...(game.franchises || [])].forEach((franchise) => {
+    if (!franchise?.id || !franchise.name) return;
+    seriesByKey.set(`franchise:${franchise.id}`, {
+      id: franchise.id,
+      name: franchise.name,
+      kind: "franchise",
+    });
+  });
+  (game.collections || []).forEach((collection) => {
+    if (!collection.id || !collection.name) return;
+    seriesByKey.set(`collection:${collection.id}`, {
+      id: collection.id,
+      name: collection.name,
+      kind: "collection",
+    });
+  });
+  return Array.from(seriesByKey.values());
+}
+
 function normalizeGame(game: IGDBGame): GameDetails {
   const companies = game.involved_companies || [];
   const languagesByName = new Map<string, Set<string>>();
@@ -287,6 +357,16 @@ function normalizeGame(game: IGDBGame): GameDetails {
       if (!b.date) return -1;
       return a.date.localeCompare(b.date);
     });
+  const connections: GameConnections = {
+    series: normalizeSeries(game),
+    parent: normalizeRelatedGame(game.parent_game),
+    expansions: normalizeRelatedGames(game.expansions, game.id),
+    downloadable_content: normalizeRelatedGames(game.dlcs, game.id),
+    remakes: normalizeRelatedGames(game.remakes, game.id),
+    remasters: normalizeRelatedGames(game.remasters, game.id),
+    ports: normalizeRelatedGames(game.ports, game.id),
+    standalone_expansions: normalizeRelatedGames(game.standalone_expansions, game.id),
+  };
   return {
     id: game.id,
     name: game.name,
@@ -295,6 +375,7 @@ function normalizeGame(game: IGDBGame): GameDetails {
       ? new Date(game.first_release_date * 1000).toISOString().slice(0, 10)
       : null,
     release_timeline: releaseTimeline,
+    connections,
     description_raw: game.summary || game.storyline || "",
     background_image: imageUrl(artwork || cover, artwork ? "1080p" : "cover_big"),
     genres: game.genres || [],
@@ -352,7 +433,17 @@ function normalizeGame(game: IGDBGame): GameDetails {
 }
 
 const GAME_FIELDS = `id,name,slug,first_release_date,release_dates.id,release_dates.date,release_dates.human,
-  release_dates.platform.name,release_dates.release_region.region,summary,storyline,cover.image_id,artworks.image_id,
+  release_dates.platform.name,release_dates.release_region.region,
+  franchise.id,franchise.name,franchises.id,franchises.name,collections.id,collections.name,
+  parent_game.id,parent_game.name,parent_game.slug,parent_game.first_release_date,parent_game.cover.image_id,
+  expansions.id,expansions.name,expansions.slug,expansions.first_release_date,expansions.cover.image_id,
+  dlcs.id,dlcs.name,dlcs.slug,dlcs.first_release_date,dlcs.cover.image_id,
+  remakes.id,remakes.name,remakes.slug,remakes.first_release_date,remakes.cover.image_id,
+  remasters.id,remasters.name,remasters.slug,remasters.first_release_date,remasters.cover.image_id,
+  ports.id,ports.name,ports.slug,ports.first_release_date,ports.cover.image_id,
+  standalone_expansions.id,standalone_expansions.name,standalone_expansions.slug,
+  standalone_expansions.first_release_date,standalone_expansions.cover.image_id,
+  summary,storyline,cover.image_id,artworks.image_id,
   genres.name,themes.name,game_modes.name,player_perspectives.name,
   language_supports.language.name,language_supports.language_support_type.name,
   platforms.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.name,
@@ -360,7 +451,7 @@ const GAME_FIELDS = `id,name,slug,first_release_date,release_dates.id,release_da
   aggregated_rating_count,total_rating,total_rating_count,
   websites.url,websites.type.type,external_games.url,external_games.name,external_games.year,
   external_games.game_release_format.format,external_games.external_game_source.name,external_games.platform.name,
-  similar_games.name,similar_games.slug,similar_games.cover.image_id,collections.name,
+  similar_games.name,similar_games.slug,similar_games.cover.image_id,
   videos.name,videos.video_id,updated_at`;
 
 function quote(value: string | number) {
@@ -447,6 +538,53 @@ export const getEditions = cache(async (nameOrSlug: string): Promise<EditionsRes
   );
   return { count: results.length, results };
 });
+
+export const getSeriesArchive = cache(
+  async (
+    kind: GameSeriesKind,
+    rawId: string,
+    requestedPage = 1,
+  ): Promise<GameSeriesArchive | null> => {
+    const id = Number(rawId);
+    if (!Number.isSafeInteger(id) || id <= 0) return null;
+
+    const endpoint = kind === "franchise" ? "franchises" : "collections";
+    const series = await queryIgdb(
+      endpoint,
+      `fields id,name,games; where id = ${id}; limit 1;`,
+      seriesCache,
+      pendingSeries,
+    );
+    const record = series[0];
+    if (!record?.name) return null;
+
+    const pageSize = 48;
+    const totalGames = record.games?.length || 0;
+    const totalPages = Math.max(1, Math.ceil(totalGames / pageSize));
+    const page = Math.min(Math.max(1, Math.floor(requestedPage)), totalPages);
+    const relationFilter =
+      kind === "franchise" ? `franchise = ${id} | franchises = {${id}}` : `collections = {${id}}`;
+    const games = await queryIgdb<IGDBRelatedGame>(
+      "games",
+      `fields id,name,slug,first_release_date,cover.image_id; where ${relationFilter}; sort first_release_date asc; limit ${pageSize}; offset ${(page - 1) * pageSize};`,
+      gameCache,
+      pendingGames,
+    );
+    const normalizedGames = games.flatMap((game) => {
+      const relatedGame = normalizeRelatedGame(game);
+      return relatedGame ? [relatedGame] : [];
+    });
+    return {
+      id: record.id,
+      name: record.name,
+      kind,
+      games: normalizedGames,
+      totalGames,
+      page,
+      pageSize,
+    };
+  },
+);
 
 export async function getScreenshots(nameOrSlug: string): Promise<ScreenshotResult> {
   const game = await findBySlug(nameOrSlug);

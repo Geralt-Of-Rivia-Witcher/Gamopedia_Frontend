@@ -6,6 +6,34 @@ export interface NamedEntity {
 export interface RelatedGame extends NamedEntity {
   slug: string;
   cover_image: string | null;
+  released?: string | null;
+}
+
+export type GameSeriesKind = "franchise" | "collection";
+
+export interface GameSeriesReference extends NamedEntity {
+  kind: GameSeriesKind;
+}
+
+export interface GameConnections {
+  series: GameSeriesReference[];
+  parent: RelatedGame | null;
+  expansions: RelatedGame[];
+  downloadable_content: RelatedGame[];
+  remakes: RelatedGame[];
+  remasters: RelatedGame[];
+  ports: RelatedGame[];
+  standalone_expansions: RelatedGame[];
+}
+
+export interface GameSeriesArchive {
+  id: number;
+  name: string;
+  kind: GameSeriesKind;
+  games: RelatedGame[];
+  totalGames: number;
+  page: number;
+  pageSize: number;
 }
 
 export interface GameLanguageSupport {
@@ -72,6 +100,7 @@ export interface GameDetails {
   tba?: boolean;
   released: string | null;
   release_timeline: GameRelease[];
+  connections: GameConnections;
   description_raw: string;
   background_image: string | null;
   genres: NamedEntity[];

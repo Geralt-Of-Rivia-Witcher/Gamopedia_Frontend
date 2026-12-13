@@ -2,10 +2,10 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { SearchBar } from "../Search_Bar/SearchBar";
 import Screenshots from "./Carousel/Screenshots";
 import VideoGallery from "./VideoGallery";
+import RelatedGamesGrid from "./RelatedGamesGrid";
 import Footer from "../Footer/Footer";
 import ThemeToggle from "../ThemeToggle";
 import { formatDate } from "../../utils/formatDate";
@@ -113,6 +113,28 @@ function LanguageSupportList({ languages }: { languages: GameLanguageSupport[] }
   );
 }
 
+function ConnectionGroup({ title, games }: { title: string; games: RelatedGame[] }) {
+  if (!games.length) return null;
+  return (
+    <div className="connection-group">
+      <h3>{title}</h3>
+      <ul className="connection-list">
+        {games.map((relatedGame) => (
+          <li key={relatedGame.id}>
+            <Link className="connection-link" href={`/game/${relatedGame.slug}`}>
+              <span>{relatedGame.name}</span>
+              <span className="connection-meta">
+                {relatedGame.released?.slice(0, 4) || "Release year not listed"}
+                <span aria-hidden="true">↗</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Game({ game, editions = [] }: { game: GameDetails; editions?: GameEdition[] }) {
   const [expanded, setExpanded] = useState(false);
   if (!game) return null;
@@ -128,6 +150,16 @@ function Game({ game, editions = [] }: { game: GameDetails; editions?: GameEditi
   const description = game.description_raw.replace(/<[^>]*>/g, "").trim();
   const clipped = description.length > 560 && !expanded;
   const storeGroups = groupStoreListings(game.stores, game.name);
+  const connections = game.connections;
+  const hasConnections =
+    connections.series.length > 0 ||
+    connections.parent !== null ||
+    connections.expansions.length > 0 ||
+    connections.downloadable_content.length > 0 ||
+    connections.remakes.length > 0 ||
+    connections.remasters.length > 0 ||
+    connections.ports.length > 0 ||
+    connections.standalone_expansions.length > 0;
   const relatedGames: RelatedGame[] = [];
   const relatedGameIds = new Set([game.id]);
   game.similar_games.forEach((relatedGame) => {
@@ -466,6 +498,62 @@ function Game({ game, editions = [] }: { game: GameDetails; editions?: GameEditi
             </div>
           </div>
         </section>
+        {hasConnections && (
+          <section className="connections-section" aria-labelledby="connections-title">
+            <div className="section-heading">
+              <span className="eyebrow">LINKED IN THE ARCHIVE</span>
+              <span className="section-rule" />
+            </div>
+            <div className="connections-layout">
+              <div className="connections-intro">
+                <h2 id="connections-title">
+                  Connected
+                  <br />
+                  games.
+                </h2>
+                <p>Series, continuations, and alternate versions linked to this title.</p>
+              </div>
+              <div className="connections-groups">
+                {connections.series.length > 0 && (
+                  <div className="connection-group">
+                    <h3>Series &amp; collections</h3>
+                    <ul className="connection-list">
+                      {connections.series.map((series) => (
+                        <li key={`${series.kind}:${series.id}`}>
+                          <Link
+                            className="connection-link"
+                            href={`/series/${series.kind}/${series.id}`}
+                          >
+                            <span>{series.name}</span>
+                            <span className="connection-meta">
+                              {series.kind === "franchise" ? "Franchise" : "Series"}
+                              <span aria-hidden="true">↗</span>
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {connections.parent && (
+                  <ConnectionGroup title="Parent game" games={[connections.parent]} />
+                )}
+                <ConnectionGroup title="Expansions" games={connections.expansions} />
+                <ConnectionGroup
+                  title="Additional content"
+                  games={connections.downloadable_content}
+                />
+                <ConnectionGroup title="Remakes" games={connections.remakes} />
+                <ConnectionGroup title="Remasters" games={connections.remasters} />
+                <ConnectionGroup title="Ports" games={connections.ports} />
+                <ConnectionGroup
+                  title="Standalone expansions"
+                  games={connections.standalone_expansions}
+                />
+              </div>
+            </div>
+          </section>
+        )}
         <div className="game-data-note">
           GAME INFORMATION PROVIDED BY{" "}
           <a href="https://www.igdb.com/" target="_blank" rel="noreferrer">
@@ -482,36 +570,7 @@ function Game({ game, editions = [] }: { game: GameDetails; editions?: GameEditi
               <h2 id="related-games-title">Similar games</h2>
               <span>Picked from the IGDB catalogue</span>
             </div>
-            <div className="related-game-grid">
-              {relatedGames.map((relatedGame) => (
-                <Link
-                  className="related-game-card"
-                  href={`/game/${relatedGame.slug}`}
-                  key={relatedGame.id}
-                  aria-label={`View ${relatedGame.name}`}
-                >
-                  <span className="related-game-cover">
-                    {relatedGame.cover_image ? (
-                      <Image
-                        src={relatedGame.cover_image}
-                        alt=""
-                        fill
-                        sizes="(max-width: 600px) 44vw, (max-width: 900px) 28vw, 16vw"
-                        unoptimized
-                      />
-                    ) : (
-                      <span className="related-game-cover-mark" aria-hidden="true">
-                        G
-                      </span>
-                    )}
-                    <span className="related-game-open" aria-hidden="true">
-                      ↗
-                    </span>
-                  </span>
-                  <span className="related-game-name">{relatedGame.name}</span>
-                </Link>
-              ))}
-            </div>
+            <RelatedGamesGrid games={relatedGames} label="No similar games are listed." />
           </section>
         )}
       </div>
