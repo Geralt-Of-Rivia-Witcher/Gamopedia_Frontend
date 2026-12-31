@@ -5,9 +5,11 @@ import type { RelatedGame } from "@/types/game";
 export default function RelatedGamesGrid({
   games,
   label,
+  captions,
 }: {
   games: RelatedGame[];
   label: string;
+  captions?: Readonly<Record<number, string>>;
 }) {
   return (
     <div className="related-game-grid">
@@ -38,6 +40,7 @@ export default function RelatedGamesGrid({
           </span>
           <span className="related-game-name">{game.name}</span>
           {game.released && <span className="related-game-year">{game.released.slice(0, 4)}</span>}
+          {captions?.[game.id] && <span className="related-game-caption">{captions[game.id]}</span>}
         </Link>
       ))}
       {games.length === 0 && <p className="muted-copy">{label}</p>}

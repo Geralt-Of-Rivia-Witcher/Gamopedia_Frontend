@@ -3,12 +3,19 @@ import Link from "next/link";
 import Footer from "@/components/Footer/Footer";
 import { SearchBar } from "@/components/Search_Bar/SearchBar";
 import ThemeToggle from "@/components/ThemeToggle";
+import RelatedGamesGrid from "@/components/Game_Page/RelatedGamesGrid";
 import type { CompanyArchive } from "@/types/game";
 
 export default function CompanyArchivePage({ archive }: { archive: CompanyArchive }) {
   const start = archive.totalGames === 0 ? 0 : (archive.page - 1) * archive.pageSize + 1;
   const end = Math.min(archive.page * archive.pageSize, archive.totalGames);
   const totalPages = Math.ceil(archive.totalGames / archive.pageSize);
+  const captions = Object.fromEntries(
+    archive.games.map((game) => [
+      game.id,
+      game.roles.map((role) => (role === "developer" ? "Developer" : "Publisher")).join(" · "),
+    ]),
+  );
 
   return (
     <main className="company-page">
@@ -65,34 +72,11 @@ export default function CompanyArchivePage({ archive }: { archive: CompanyArchiv
                 : `${start}–${end} of ${archive.totalGames} titles`}
             </span>
           </div>
-          {archive.games.length > 0 ? (
-            <ol className="company-game-list">
-              {archive.games.map((game) => (
-                <li key={game.id}>
-                  <Link className="company-game-link" href={`/game/${game.slug}`}>
-                    <span className="company-game-title">{game.name}</span>
-                    <span className="company-game-meta">
-                      <span className="company-game-year">
-                        {game.released?.slice(0, 4) || "Year not listed"}
-                      </span>
-                      <span className="company-game-roles">
-                        {game.roles
-                          .map((role) => (role === "developer" ? "Developer" : "Publisher"))
-                          .join(" · ")}
-                      </span>
-                      <span className="company-game-arrow" aria-hidden="true">
-                        ↗
-                      </span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="muted-copy company-empty-state">
-              No developer or publisher titles are listed for this company yet.
-            </p>
-          )}
+          <RelatedGamesGrid
+            games={archive.games}
+            captions={captions}
+            label="No developer or publisher titles are listed for this company yet."
+          />
           {archive.totalGames > archive.pageSize && (
             <nav className="series-pagination" aria-label="Company pages">
               {archive.page > 1 ? (

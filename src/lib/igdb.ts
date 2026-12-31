@@ -302,6 +302,12 @@ function normalizeRelatedGame(game: IGDBRelatedGame | undefined): RelatedGame | 
   };
 }
 
+function compareReleaseDate(left: RelatedGame, right: RelatedGame): number {
+  if (!left.released) return right.released ? 1 : left.name.localeCompare(right.name);
+  if (!right.released) return -1;
+  return right.released.localeCompare(left.released) || left.name.localeCompare(right.name);
+}
+
 function normalizeRelatedGames(games: IGDBRelatedGame[] | undefined, currentGameId: number) {
   const uniqueGames = new Map<number, RelatedGame>();
   (games || []).forEach((game) => {
@@ -588,14 +594,16 @@ export const getSeriesArchive = cache(
       kind === "franchise" ? `franchise = ${id} | franchises = {${id}}` : `collections = {${id}}`;
     const games = await queryIgdb<IGDBRelatedGame>(
       "games",
-      `fields id,name,slug,first_release_date,cover.image_id; where ${relationFilter}; sort first_release_date asc; limit ${pageSize}; offset ${(page - 1) * pageSize};`,
+      `fields id,name,slug,first_release_date,cover.image_id; where ${relationFilter}; sort first_release_date desc; limit ${pageSize}; offset ${(page - 1) * pageSize};`,
       gameCache,
       pendingGames,
     );
-    const normalizedGames = games.flatMap((game) => {
-      const relatedGame = normalizeRelatedGame(game);
-      return relatedGame ? [relatedGame] : [];
-    });
+    const normalizedGames = games
+      .flatMap((game) => {
+        const relatedGame = normalizeRelatedGame(game);
+        return relatedGame ? [relatedGame] : [];
+      })
+      .sort(compareReleaseDate);
     return {
       id: record.id,
       name: record.name,
@@ -630,7 +638,7 @@ export const getCompanyArchive = cache(
     const page = Math.min(Math.max(1, Math.floor(requestedPage)), totalPages);
     const credits = await queryIgdb(
       "involved_companies",
-      `fields developer,publisher,game.id,game.name,game.slug,game.first_release_date,game.cover.image_id; where company = ${id} & (developer = true | publisher = true); sort game.first_release_date asc; limit ${pageSize}; offset ${(page - 1) * pageSize};`,
+      `fields developer,publisher,game.id,game.name,game.slug,game.first_release_date,game.cover.image_id; where company = ${id} & (developer = true | publisher = true); sort game.first_release_date desc; limit ${pageSize}; offset ${(page - 1) * pageSize};`,
       companyCreditCache,
       pendingCompanyCredits,
     );
@@ -654,7 +662,7 @@ export const getCompanyArchive = cache(
       id: company.id,
       name: company.name,
       logo_image: imageUrl(company.logo?.image_id, "logo_med", "png"),
-      games: Array.from(gamesById.values()),
+      games: Array.from(gamesById.values()).sort(compareReleaseDate),
       totalGames,
       page,
       pageSize,

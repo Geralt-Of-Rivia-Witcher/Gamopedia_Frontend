@@ -670,17 +670,21 @@ a {
   margin-top: 9px;
 }
 .company-logo-frame {
-  display: grid;
+  display: flex;
   width: min(220px, 24vw);
   height: 116px;
   flex: 0 0 auto;
-  place-items: center;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
   padding: 12px 16px;
   border: 1px solid var(--line);
   background: var(--surface-raised);
 }
 .company-logo-frame img {
   display: block;
+  min-width: 0;
+  min-height: 0;
   width: auto;
   height: auto;
   max-width: 100%;
@@ -716,60 +720,6 @@ a {
 }
 .series-games-section {
   padding: 58px 0 82px;
-}
-.company-game-list {
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--line);
-  list-style: none;
-}
-.company-game-list li {
-  border-bottom: 1px solid var(--line);
-}
-.company-game-link {
-  display: grid;
-  min-height: 58px;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 16px;
-  padding: 10px 0;
-  color: var(--ink);
-  text-decoration: none;
-}
-.company-game-link:hover .company-game-title {
-  color: var(--accent);
-}
-.company-game-link:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-.company-game-title {
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-.company-game-meta {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  color: var(--ink-muted);
-  font: 9px var(--mono);
-}
-.company-game-year {
-  white-space: nowrap;
-}
-.company-game-roles {
-  color: var(--ink-soft);
-  text-align: right;
-}
-.company-game-arrow {
-  color: var(--accent);
-  font: 14px/1 var(--body);
-}
-.company-empty-state {
-  padding: 20px 0;
-  border-top: 1px solid var(--line);
 }
 .series-pagination {
   display: grid;
@@ -1129,6 +1079,12 @@ a {
   padding-top: 5px;
   color: var(--ink-muted);
   font: 9px var(--mono);
+}
+.related-game-caption {
+  display: block;
+  padding-top: 5px;
+  color: var(--ink-soft);
+  font: 9px/1.45 var(--mono);
 }
 .related-game-card:hover .related-game-name {
   color: var(--accent);
@@ -1860,6 +1816,7 @@ a {
   .company-logo-frame {
     width: min(180px, 60vw);
     height: 88px;
+    padding: 9px 12px;
   }
   .series-content {
     padding: 0 22px;
@@ -2023,13 +1980,6 @@ a {
   .connections-groups {
     grid-template-columns: 1fr;
     gap: 24px;
-  }
-  .company-game-link {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 7px;
-  }
-  .company-game-meta {
-    justify-content: space-between;
   }
   .release-timeline li {
     grid-template-columns: minmax(110px, 0.8fr) minmax(0, 1.2fr);
