@@ -52,6 +52,19 @@ export interface CompanyArchive {
   pageSize: number;
 }
 
+export interface PlatformArchive {
+  id: number;
+  name: string;
+  abbreviation: string | null;
+  summary: string | null;
+  generation: number | null;
+  logo_image: string | null;
+  games: RelatedGame[];
+  totalGames: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface GameLanguageSupport {
   name: string;
   supportTypes: string[];

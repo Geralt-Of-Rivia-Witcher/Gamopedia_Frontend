@@ -14,6 +14,7 @@ import type {
   GameSeriesKind,
   GameSuggestion,
   GameTimeToBeat,
+  PlatformArchive,
   RelatedGame,
   ScreenshotResult,
 } from "@/types/game";
@@ -142,6 +143,13 @@ interface IGDBSeriesRecord {
   name: string;
   games?: number[];
 }
+interface IGDBPlatformRecord extends IGDBNamed {
+  abbreviation?: string;
+  summary?: string;
+  generation?: number;
+  platform_logo?: { image_id?: string };
+  games?: number[];
+}
 interface IGDBScreenshot {
   id: number;
   image_id?: string;
@@ -186,6 +194,7 @@ const timeCache = new Map<string, CachedValue<GameTimeToBeat[]>>();
 const seriesCache = new Map<string, CachedValue<IGDBSeriesRecord[]>>();
 const companyCache = new Map<string, CachedValue<IGDBCompanyRecord[]>>();
 const companyCreditCache = new Map<string, CachedValue<IGDBCompanyInvolvement[]>>();
+const platformCache = new Map<string, CachedValue<IGDBPlatformRecord[]>>();
 const pendingGames = new Map<string, Promise<IGDBGame[]>>();
 const pendingReferences = new Map<string, Promise<IGDBGameReference[]>>();
 const pendingSuggestions = new Map<string, Promise<IGDBSuggestion[]>>();
@@ -195,6 +204,7 @@ const pendingTimes = new Map<string, Promise<GameTimeToBeat[]>>();
 const pendingSeries = new Map<string, Promise<IGDBSeriesRecord[]>>();
 const pendingCompanies = new Map<string, Promise<IGDBCompanyRecord[]>>();
 const pendingCompanyCredits = new Map<string, Promise<IGDBCompanyInvolvement[]>>();
+const pendingPlatforms = new Map<string, Promise<IGDBPlatformRecord[]>>();
 
 let accessToken: string | undefined;
 let tokenExpiresAt = 0;
@@ -277,10 +287,30 @@ async function requestIgdb<T>(
       accessToken = undefined;
       tokenExpiresAt = 0;
     }
-    throw new IGDBRequestError("IGDB request failed.", response.status);
+    throw new IGDBRequestError(
+      `IGDB request failed for ${endpoint} (${response.status}): ${JSON.stringify(data)}`,
+      response.status,
+    );
   }
   cache.set(cacheKey, { data, timestamp: Date.now() });
   return data;
+}
+
+async function countPlatformGames(platformId: number): Promise<number> {
+  const batchSize = 500;
+  let offset = 0;
+  let total = 0;
+  while (true) {
+    const games = await queryIgdb<{ id: number }>(
+      "games",
+      `fields id; where platforms = ${platformId}; limit ${batchSize}; offset ${offset};`,
+      gameCache,
+      pendingGames,
+    );
+    total += games.length;
+    if (games.length < batchSize) return total;
+    offset += batchSize;
+  }
 }
 
 function imageUrl(imageId: string | undefined, size: string, extension = "jpg"): string | null {
@@ -663,6 +693,48 @@ export const getCompanyArchive = cache(
       name: company.name,
       logo_image: imageUrl(company.logo?.image_id, "logo_med", "png"),
       games: Array.from(gamesById.values()).sort(compareReleaseDate),
+      totalGames,
+      page,
+      pageSize,
+    };
+  },
+);
+
+export const getPlatformArchive = cache(
+  async (rawId: string, requestedPage = 1): Promise<PlatformArchive | null> => {
+    const id = Number(rawId);
+    if (!Number.isSafeInteger(id) || id <= 0) return null;
+    const platforms = await queryIgdb<IGDBPlatformRecord>(
+      "platforms",
+      `fields id,name,abbreviation,summary,generation,platform_logo.image_id; where id = ${id}; limit 1;`,
+      platformCache,
+      pendingPlatforms,
+    );
+    const platform = platforms[0];
+    if (!platform) return null;
+    const totalGames = await countPlatformGames(id);
+    const pageSize = 48;
+    const totalPages = Math.max(1, Math.ceil(totalGames / pageSize));
+    const page = Math.min(Math.max(1, Math.floor(requestedPage)), totalPages);
+    const games = await queryIgdb<IGDBRelatedGame>(
+      "games",
+      `fields id,name,slug,first_release_date,cover.image_id; where platforms = ${id}; sort first_release_date desc; limit ${pageSize}; offset ${(page - 1) * pageSize};`,
+      gameCache,
+      pendingGames,
+    );
+    return {
+      id: platform.id,
+      name: platform.name,
+      abbreviation: platform.abbreviation || null,
+      summary: platform.summary || null,
+      generation: platform.generation ?? null,
+      logo_image: imageUrl(platform.platform_logo?.image_id, "logo_med", "png"),
+      games: games
+        .flatMap((game) => {
+          const normalized = normalizeRelatedGame(game);
+          return normalized ? [normalized] : [];
+        })
+        .sort(compareReleaseDate),
       totalGames,
       page,
       pageSize,

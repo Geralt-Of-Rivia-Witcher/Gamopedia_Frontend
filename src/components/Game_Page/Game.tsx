@@ -190,7 +190,21 @@ function Game({ game, editions = [] }: { game: GameDetails; editions?: GameEditi
       game.publishers.length ? <CompanyCredits companies={game.publishers} /> : "Not listed",
     ],
     ["Genres", listNames(game.genres)],
-    ["Platforms", listNames(game.platforms)],
+    [
+      "Platforms",
+      game.platforms.length ? (
+        <span className="detail-link-list">
+          {game.platforms.map((platform, index) => (
+            <span key={platform.id}>
+              {index > 0 && ", "}
+              <Link href={`/platform/${platform.id}`}>{platform.name}</Link>
+            </span>
+          ))}
+        </span>
+      ) : (
+        "Not listed"
+      ),
+    ],
     ["Age rating", game.esrb_rating?.name],
     [
       "Play time",
