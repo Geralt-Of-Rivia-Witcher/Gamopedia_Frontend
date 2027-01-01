@@ -125,6 +125,62 @@ function LanguageSupportList({ languages }: { languages: GameLanguageSupport[] }
   );
 }
 
+function CompletionTime({ data }: { data: GameDetails["game_time_to_beat"] }) {
+  if (!data) return null;
+  const estimates: Array<[string, number | undefined]> = [
+    ["Hastily", data.hastily],
+    ["Normally", data.normally],
+    ["Completionist", data.completely],
+  ];
+  const available = estimates.filter(
+    (estimate): estimate is [string, number] => typeof estimate[1] === "number" && estimate[1] > 0,
+  );
+  if (available.length === 0) return null;
+  const formatDuration = (seconds: number) => {
+    const minutes = Math.round(seconds / 60);
+    const hours = Math.floor(minutes / 60);
+    const remainder = minutes % 60;
+    if (hours === 0) return `${minutes} min`;
+    return remainder ? `${hours} hr ${remainder} min` : `${hours} hr`;
+  };
+  return (
+    <section className="completion-time-section" aria-labelledby="completion-time-title">
+      <div className="section-heading">
+        <span className="eyebrow">THE TIME COMMITMENT</span>
+        <span className="section-rule" />
+      </div>
+      <div className="completion-time-layout">
+        <div className="completion-time-intro">
+          <h2 id="completion-time-title">How long to beat?</h2>
+          <p>Community estimates for different ways to play.</p>
+        </div>
+        <div>
+          <dl className="completion-time-estimates">
+            {available.map(([label, seconds]) => (
+              <div className="completion-time-estimate" key={label}>
+                <dt>{label}</dt>
+                <dd>{formatDuration(seconds)}</dd>
+                <p>
+                  {label === "Hastily"
+                    ? "Main story, few extras"
+                    : label === "Normally"
+                      ? "Main story and some extras"
+                      : "All optional content"}
+                </p>
+              </div>
+            ))}
+          </dl>
+          {typeof data.count === "number" && data.count > 0 && (
+            <p className="completion-time-count">
+              Based on {data.count.toLocaleString()} submissions
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function ConnectionGroup({ title, games }: { title: string; games: RelatedGame[] }) {
   if (!games.length) return null;
   return (
@@ -206,12 +262,6 @@ function Game({ game, editions = [] }: { game: GameDetails; editions?: GameEditi
       ),
     ],
     ["Age rating", game.esrb_rating?.name],
-    [
-      "Play time",
-      game.game_time_to_beat?.normally
-        ? `${Math.round(game.game_time_to_beat.normally / 3600)} hours (main story + extras)`
-        : "Not listed",
-    ],
   ];
   const additionalDetails: Array<[string, ReactNode]> = [];
   if (game.themes.length) additionalDetails.push(["Themes", listNames(game.themes)]);
@@ -384,6 +434,8 @@ function Game({ game, editions = [] }: { game: GameDetails; editions?: GameEditi
             </dl>
           </div>
         </section>
+
+        <CompletionTime data={game.game_time_to_beat} />
 
         {game.release_timeline.length > 0 && (
           <section className="release-timeline-section" aria-labelledby="release-timeline-title">
