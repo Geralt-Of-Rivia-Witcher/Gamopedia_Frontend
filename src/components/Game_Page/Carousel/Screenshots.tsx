@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import type { ApiErrorResponse, Screenshot } from "@/types/game";
 import type { ScreenshotResult } from "@/types/game";
+import MediaRail from "@/components/Game_Page/MediaRail";
 
 function validImageSource(value: string | null | undefined): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
@@ -101,30 +102,38 @@ export default function Screenshots({
 
   return (
     <>
-      <div className="screenshot-grid">
-        {shots.slice(0, 6).map((shot, index) => {
-          const imageSource = validImageSource(shot?.image);
-          if (!imageSource) return null;
-          return (
-            <button
-              className="screenshot-thumb"
-              type="button"
-              key={shot.id ?? imageSource}
-              onClick={() => open(index)}
-              aria-label={`View screenshot ${index + 1}`}
-            >
-              <Image
-                src={imageSource}
-                alt={`${gameName} screenshot ${index + 1}`}
-                fill
-                sizes="(max-width: 760px) 50vw, 33vw"
-                unoptimized
-              />
-              <span className="thumb-index">FRAME {String(index + 1).padStart(2, "0")}</span>
-            </button>
-          );
-        })}
+      <div className="section-title-row media-section-title">
+        <h2>Scenes from the game</h2>
+        <span>
+          {shots.length} {shots.length === 1 ? "frame" : "frames"} · browse horizontally
+        </span>
       </div>
+      <MediaRail label="Game screenshots">
+        <div className="screenshot-grid">
+          {shots.map((shot, index) => {
+            const imageSource = validImageSource(shot?.image);
+            if (!imageSource) return null;
+            return (
+              <button
+                className="screenshot-thumb"
+                type="button"
+                key={shot.id ?? imageSource}
+                onClick={() => open(index)}
+                aria-label={`View screenshot ${index + 1}`}
+              >
+                <Image
+                  src={imageSource}
+                  alt={`${gameName} screenshot ${index + 1}`}
+                  fill
+                  sizes="(max-width: 760px) 50vw, 33vw"
+                  unoptimized
+                />
+                <span className="thumb-index">FRAME {String(index + 1).padStart(2, "0")}</span>
+              </button>
+            );
+          })}
+        </div>
+      </MediaRail>
       <dialog
         ref={dialogRef}
         className="lightbox"

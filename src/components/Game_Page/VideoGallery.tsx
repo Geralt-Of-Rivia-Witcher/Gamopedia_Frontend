@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import type { GameVideo } from "@/types/game";
+import MediaRail from "@/components/Game_Page/MediaRail";
 
 function isValidVideoId(videoId: string): boolean {
   return typeof videoId === "string" && /^[A-Za-z0-9_-]+$/.test(videoId);
@@ -63,37 +64,39 @@ export default function VideoGallery({ videos = [] }: { videos?: GameVideo[] }) 
 
   return (
     <>
-      <div className={`video-grid${availableVideos.length === 1 ? " video-grid-single" : ""}`}>
-        {availableVideos.map((video, index) => (
-          <article className="video-card" key={video.video_id}>
-            <button
-              className="video-preview"
-              type="button"
-              aria-label={`Play ${video.name}`}
-              onClick={(event) => {
-                triggerRef.current = event.currentTarget;
-                setActiveIndex(index);
-              }}
-            >
-              <Image
-                src={`https://img.youtube.com/vi/${video.video_id}/hqdefault.jpg`}
-                alt=""
-                fill
-                sizes="(max-width: 760px) 100vw, 50vw"
-                unoptimized
-              />
-              <span className="video-preview-shade" aria-hidden="true" />
-              <span className="video-play-mark" aria-hidden="true">
-                ▶
-              </span>
-              <span className="video-index" aria-hidden="true">
-                VIDEO {String(index + 1).padStart(2, "0")}
-              </span>
-            </button>
-            <p className="video-title">{video.name}</p>
-          </article>
-        ))}
-      </div>
+      <MediaRail label="Game videos">
+        <div className="video-grid">
+          {availableVideos.map((video, index) => (
+            <article className="video-card" key={video.video_id}>
+              <button
+                className="video-preview"
+                type="button"
+                aria-label={`Play ${video.name}`}
+                onClick={(event) => {
+                  triggerRef.current = event.currentTarget;
+                  setActiveIndex(index);
+                }}
+              >
+                <Image
+                  src={`https://img.youtube.com/vi/${video.video_id}/hqdefault.jpg`}
+                  alt=""
+                  fill
+                  sizes="(max-width: 760px) 100vw, 50vw"
+                  unoptimized
+                />
+                <span className="video-preview-shade" aria-hidden="true" />
+                <span className="video-play-mark" aria-hidden="true">
+                  ▶
+                </span>
+                <span className="video-index" aria-hidden="true">
+                  VIDEO {String(index + 1).padStart(2, "0")}
+                </span>
+              </button>
+              <p className="video-title">{video.name}</p>
+            </article>
+          ))}
+        </div>
+      </MediaRail>
 
       <dialog
         ref={dialogRef}

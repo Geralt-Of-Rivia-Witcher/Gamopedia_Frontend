@@ -1518,16 +1518,17 @@ a {
   font-size: 8px;
 }
 .video-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 25px 13px;
-  margin-bottom: 34px;
+  display: flex;
+  width: max-content;
+  gap: 13px;
+  padding-bottom: 2px;
 }
 .video-grid-single {
-  grid-template-columns: minmax(0, 640px);
+  width: min(640px, 100%);
 }
 .video-card {
-  min-width: 0;
+  width: min(42vw, 440px);
+  flex: 0 0 auto;
 }
 .video-preview {
   position: relative;
@@ -1602,12 +1603,14 @@ a {
   overflow-wrap: anywhere;
 }
 .screenshot-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  width: max-content;
   gap: 13px;
 }
 .screenshot-thumb {
   position: relative;
+  width: min(46vw, 520px);
+  flex: 0 0 auto;
   aspect-ratio: 1.7;
   padding: 0;
   overflow: hidden;
@@ -1615,6 +1618,49 @@ a {
   background: var(--paper-deep);
   cursor: zoom-in;
   text-align: left;
+}
+.media-rail-shell {
+  position: relative;
+}
+.media-rail {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.video-card,
+.screenshot-thumb {
+  scroll-snap-align: start;
+}
+.media-rail:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.media-rail-controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+  margin-top: 12px;
+}
+.media-rail-controls button {
+  display: grid;
+  width: 34px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 16px;
+}
+.media-rail-controls button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.media-rail-controls button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .screenshot-thumb::after {
   position: absolute;
@@ -2454,17 +2500,15 @@ a {
     flex-direction: column;
     gap: 8px;
   }
-  .screenshot-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+  .screenshot-grid,
+  .video-grid {
+    gap: 9px;
   }
-  .video-grid,
-  .video-grid-single {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+  .screenshot-thumb {
+    width: 82vw;
   }
-  .video-grid-single {
-    max-width: none;
+  .video-card {
+    width: 78vw;
   }
   .details-section {
     padding-bottom: 62px;

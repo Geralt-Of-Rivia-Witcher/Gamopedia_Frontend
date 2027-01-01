@@ -395,15 +395,13 @@ function Game({ game, editions = [] }: { game: GameDetails; editions?: GameEditi
             <>
               <div className="section-title-row">
                 <h2>Videos</h2>
-                <span>Select a preview to play</span>
+                <span>
+                  {game.videos.length} {game.videos.length === 1 ? "video" : "videos"}
+                </span>
               </div>
               <VideoGallery videos={game.videos} />
             </>
           )}
-          <div className="section-title-row">
-            <h2>Scenes from the game</h2>
-            <span>Click an image to enlarge</span>
-          </div>
           <Screenshots
             key={game.slug}
             gameName={game.slug}
